@@ -1,0 +1,20 @@
+# .gitignore
+
+# Environments
+.venv/
+env/
+venv/
+**pycache**/
+*.py[cod]
+
+# Local Data & Models
+models/weights/
+data/logs/
+data/outputs/
+ui/data/outputs/
+memory/chroma_db/
+.env
+
+# OS specific
+.DS_Store
+Thumbs.db

@@ -1,0 +1,27 @@
+User Profile: Aqua
+
+Aqua is a lead developer and architect currently spearheading the development of AquaaX, a cutting-edge, local, and private agentic AI assistant. The project is designed to serve as a high-performance intelligence layer that operates with zero external dependencies, ensuring total data sovereignty.
+
+Technical Infrastructure
+
+Aqua operates on a high-performance Lenovo LOQ workstation, specifically optimized for local LLM inference and generative AI workloads:
+
+Processor: Intel Core i7 (13th Gen), providing robust multi-threaded performance for orchestration tasks.
+
+Graphics: NVIDIA GeForce RTX 5060 with 8 GB of VRAM, utilized for accelerated tensor operations, embedding generation, and model quantization.
+
+Memory: 16 GB DDR5 RAM, facilitating smooth handling of context windows and vector database operations.
+
+Storage: 1 TB NVMe SSD, ensuring rapid loading of GGUF weights and low-latency retrieval from the ChromaDB vector store.
+
+Interests and Professional Preferences
+
+Privacy & Security: Aqua is a strong advocate for "Privacy by Design." The primary goal of AquaaX is to prove that modern AI does not require the sacrifice of personal data to the cloud.
+
+Favorite Music: For deep work sessions, Aqua listens to a curated library called 'VIBE' on Spotify, which helps maintain focus during complex coding tasks.
+
+Development Focus: Currently mastering Python-based AI orchestration, RAG (Retrieval-Augmented Generation) architectures, and local model optimization (quantization).
+
+The "AquaaX" Mission
+
+Aqua's secret fact and primary motivation is the creation of a "Local Brain"—an intelligence layer that lives entirely on the user's hardware. This system isn't just a chatbot; it's an agent capable of understanding the user's local file system, preferences, and workflows without a single byte ever leaving the machine.

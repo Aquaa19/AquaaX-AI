@@ -1,0 +1,42 @@
+# requirements.txt - Optimized for Python 3.12 & RTX 5060 (8GB VRAM)
+
+# Core Orchestration
+langchain>=0.1.0
+langchain-community
+langchain-huggingface
+llama-index>=0.10.0
+
+# Local LLM & Embeddings
+ollama
+llama-cpp-python
+sentence-transformers
+huggingface_hub
+
+# CUDA 12.1 support for RTX 5060
+--extra-index-url https://download.pytorch.org/whl/cu121
+torch
+# If you need torchvision or torchaudio, add them below (uncomment if needed)
+# torchvision
+# torchaudio
+
+# Vector Database
+chromadb==0.5.3
+pydantic>=2.0.0
+numpy<2.0.0
+pandas
+
+# Document Processing
+pypdf
+python-docx
+markdown
+openpyxl
+
+# System & Utilities
+psutil
+python-dotenv
+requests
+beautifulsoup4
+
+# UI
+rich
+streamlit
