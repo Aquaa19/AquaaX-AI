@@ -1,3 +1,4 @@
+# ui/app.py
 import streamlit as st
 import os
 import sys
@@ -5,13 +6,15 @@ import re
 import json
 import psutil
 import GPUtil
+import traceback
 from datetime import datetime
 
-# Ensure imports work from project root
+# Setup project root imports
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from agent.core import AquaaXAgent
+from logger import log_error
 
-# 1. Page Configuration
+# Page configuration
 st.set_page_config(
     page_title="AquaaX | Intelligence Orchestrator", 
     page_icon="🧊", 
@@ -19,7 +22,7 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# 2. Advanced Glassmorphism & UI Styling
+# UI Styling
 st.markdown("""
 <style>
     .stApp { background: radial-gradient(circle at 50% 50%, #1a1f29 0%, #0e1117 100%); }
@@ -38,13 +41,6 @@ st.markdown("""
         font-size: 0.9rem;
         margin-bottom: 8px;
     }
-    .hw-card {
-        background: rgba(22, 27, 34, 0.4);
-        border: 1px solid #30363d;
-        padding: 12px;
-        border-radius: 10px;
-        margin-top: 10px;
-    }
     .dir-pill {
         background-color: rgba(56, 139, 253, 0.15);
         color: #58a6ff;
@@ -61,7 +57,6 @@ st.markdown("""
         font-weight: 600;
         border: 1px solid rgba(63, 185, 80, 0.3);
     }
-    /* Expander Styling */
     .stExpander {
         background-color: transparent !important;
         border: 1px solid rgba(88, 166, 255, 0.2) !important;
@@ -70,13 +65,14 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 def format_ai_message(text):
+    """Format file and directory references with pills."""
     if not text: return ""
     text = re.sub(r'\[(.*?)\]', r'<span class="dir-pill">📁 \1</span>', text)
     text = re.sub(r'`(.*?)`', r'<span class="file-pill">📄 \1</span>', text)
     return text
 
-# 3. Hardware Stats
 def get_hw_stats():
+    """Fetch live hardware telemetry."""
     stats = {"cpu": psutil.cpu_percent(), "ram": psutil.virtual_memory().percent}
     try:
         gpus = GPUtil.getGPUs()
@@ -89,8 +85,8 @@ def get_hw_stats():
         stats["vram_used"], stats["gpu_load"] = 0, 0
     return stats
 
-# 4. Export Functionality
 def prepare_export(messages):
+    """Format chat logs for export in 24h format."""
     export_data = "--- AQUAAX INTELLIGENCE LOG ---\n"
     export_data += f"Timestamp: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n"
     export_data += "Hardware: Lenovo LOQ (RTX 5060)\n\n"
@@ -107,12 +103,11 @@ def prepare_export(messages):
         export_data += "-" * 40 + "\n"
     return export_data
 
-# 5. Sidebar
+# Sidebar with synchronized telemetry
 with st.sidebar:
     st.image("https://img.icons8.com/fluency/96/000000/processor.png", width=60)
     st.title("AquaaX Core")
     
-    # Telemetry
     hw = get_hw_stats()
     col1, col2 = st.columns(2)
     with col1:
@@ -124,7 +119,6 @@ with st.sidebar:
 
     st.markdown("---")
     
-    # EXPORT BUTTON
     if 'messages' in st.session_state and len(st.session_state.messages) > 0:
         log_text = prepare_export(st.session_state.messages)
         st.download_button(
@@ -135,7 +129,6 @@ with st.sidebar:
             use_container_width=True
         )
 
-    # PURGE BUTTON
     if st.button("🗑️ Purge Context", use_container_width=True):
         st.session_state.messages = []
         if 'agent' in st.session_state:
@@ -143,7 +136,7 @@ with st.sidebar:
         st.cache_resource.clear()
         st.rerun()
 
-# 6. Initialization
+# Logic Engine Initialization
 if 'agent' not in st.session_state:
     with st.spinner("Locking 33/33 Layers to RTX 5060..."):
         st.session_state.agent = AquaaXAgent()
@@ -151,13 +144,12 @@ if 'agent' not in st.session_state:
 if 'messages' not in st.session_state:
     st.session_state.messages = []
 
-# 7. Chat History Rendering
+# Persisted Chat History Rendering
 for message in st.session_state.messages:
     with st.chat_message(message["role"]):
         content = format_ai_message(message["content"]) if message["role"] == "assistant" else message["content"]
         st.markdown(content, unsafe_allow_html=True)
         
-        # PERSISTENT THOUGHTS DROPDOWN
         if message["role"] == "assistant" and "reasoning" in message and message["reasoning"]:
             with st.expander("👁️ View Logic Chain", expanded=False):
                 for step in message["reasoning"]:
@@ -165,7 +157,7 @@ for message in st.session_state.messages:
                     st.markdown(f"<div class='thought-container'>{step['thought']}</div>", unsafe_allow_html=True)
                     st.caption(f"🔧 {step['system']}")
 
-# 8. Command Loop
+# Command Execution Loop
 if prompt := st.chat_input("Dispatch command..."):
     st.session_state.messages.append({"role": "user", "content": prompt})
     with st.chat_message("user"):
@@ -175,40 +167,44 @@ if prompt := st.chat_input("Dispatch command..."):
         final_answer = ""
         current_reasoning = []
         
-        with st.status("🧠 AquaaX Logic Chain", expanded=True) as status:
-            chain_container = st.container()
-            step_placeholders = {}
-            
-            for update in st.session_state.agent.handle_query_iterative(prompt):
-                if update["type"] == "step_update":
-                    num = update['step_num']
-                    
-                    # Track reasoning for session storage
-                    current_reasoning.append({
-                        "num": num,
-                        "thought": update['thought'],
-                        "system": update['system']
-                    })
-                    
-                    if num not in step_placeholders:
-                        step_placeholders[num] = chain_container.empty()
-                    
-                    with step_placeholders[num].container():
-                        st.markdown(f"**ITERATION {num}**")
-                        st.markdown(f"<div class='thought-container'><b>THOUGHT:</b> {update['thought']}</div>", unsafe_allow_html=True)
-                        st.caption(f"🔧 {update['system']}")
-                        st.divider()
+        try:
+            with st.status("🧠 AquaaX Logic Chain", expanded=True) as status:
+                chain_container = st.container()
+                step_placeholders = {}
                 
-                elif update["type"] == "answer":
-                    final_answer = update["content"]
-            
-            status.update(label="⚡ Logic Complete", state="complete", expanded=False)
+                for update in st.session_state.agent.handle_query_iterative(prompt):
+                    if update["type"] == "step_update":
+                        num = update['step_num']
+                        current_reasoning.append({
+                            "num": num,
+                            "thought": update['thought'],
+                            "system": update['system']
+                        })
+                        
+                        if num not in step_placeholders:
+                            step_placeholders[num] = chain_container.empty()
+                        
+                        with step_placeholders[num].container():
+                            st.markdown(f"**ITERATION {num}**")
+                            st.markdown(f"<div class='thought-container'><b>THOUGHT:</b> {update['thought']}</div>", unsafe_allow_html=True)
+                            st.caption(f"🔧 {update['system']}")
+                            st.divider()
+                    
+                    elif update["type"] == "answer":
+                        final_answer = update["content"]
+                
+                status.update(label="⚡ Logic Complete", state="complete", expanded=False)
 
-        if final_answer:
-            st.markdown(format_ai_message(final_answer), unsafe_allow_html=True)
-            # Store everything including the reasoning chain
-            st.session_state.messages.append({
-                "role": "assistant", 
-                "content": final_answer,
-                "reasoning": current_reasoning # This saves it permanently
-            })
+            if final_answer:
+                st.markdown(format_ai_message(final_answer), unsafe_allow_html=True)
+                st.session_state.messages.append({
+                    "role": "assistant", 
+                    "content": final_answer,
+                    "reasoning": current_reasoning
+                })
+        
+        except Exception as e:
+            error_trace = traceback.format_exc()
+            error_msg = f"UI CRITICAL FAILURE: {str(e)}\n{error_trace}"
+            log_error(error_msg, context=f"User Prompt: {prompt}")
+            st.error(f"❌ An internal error occurred: {str(e)}. Check logging/Error Logging/ for details.")
