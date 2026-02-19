@@ -58,6 +58,14 @@ class AquaaXAgent:
         text = re.sub(r"\{.*\}", "", text, flags=re.DOTALL)
         return text.strip()
 
+    # 🔧 FIX 1: extract filename for file_ops
+    def _extract_filename(self, user_input):
+        match = re.search(r"(data/[\\w/.-]+\\.txt)", user_input)
+        if match:
+            return match.group(1)
+        # safe default
+        return "data/logs/test_log.txt"
+
     def _execute_tool(self, tool_name, action, params, user_input):
         try:
             tool = self.tools[tool_name]
@@ -82,11 +90,13 @@ class AquaaXAgent:
         except Exception as e:
             return f"EXECUTION ERROR: {str(e)}"
 
-    def _inject_tool_by_intent(self, intent):
+    # 🔧 FIX 2: correct system_tool action
+    def _inject_tool_by_intent(self, intent, user_input):
         if intent == "system_check":
-            return "system_tool", "run", {}
+            return "system_tool", "get_stats", {}
         if intent == "file_ops":
-            return "file_tool", "read", {}
+            filename = self._extract_filename(user_input)
+            return "file_tool", "read", {"filename": filename}
         if intent == "report_gen":
             return "latex_tool", "render", {
                 "content": "\\documentclass{article}\\begin{document}Report\\end{document}",
@@ -100,11 +110,10 @@ class AquaaXAgent:
         if intent is None:
             intent = self._infer_intent(user_input)
 
-        session_log = [f"USER QUERY: {user_input}"]
         history = self.memory.get_history_list()
 
         try:
-            # 🔥 LOGIC-ONLY: no tools
+            # LOGIC-ONLY
             if intent == "logic_reasoning":
                 raw = self.model_manager.generate(
                     user_input,
@@ -119,9 +128,9 @@ class AquaaXAgent:
                 yield {"type": "answer", "content": answer}
                 return
 
-            # 🔒 SINGLE-USE TOOL AUTO-FINALIZATION
+            # SINGLE-USE AUTO-FINALIZATION
             if intent in self.SINGLE_USE_INTENTS:
-                injected = self._inject_tool_by_intent(intent)
+                injected = self._inject_tool_by_intent(intent, user_input)
                 if injected:
                     tool, action, params = injected
                     obs = self._execute_tool(tool, action, params, user_input)
@@ -146,7 +155,7 @@ class AquaaXAgent:
                     }
                     return
 
-            # Fallback (should rarely be hit)
+            # Fallback
             raw = self.model_manager.generate(
                 user_input,
                 AGENT_SYSTEM_PROMPT,
