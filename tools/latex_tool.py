@@ -43,6 +43,10 @@ class LaTeXTool(BaseTool):
             output_dir = os.path.join(base_dir, "data", "outputs")
             os.makedirs(output_dir, exist_ok=True)
             
+            # --- AUTO-FIX: Inject required packages if missing ---
+            if "\\documentclass" in content and "\\usepackage{amsmath}" not in content:
+                content = content.replace("\\documentclass{article}", "\\documentclass{article}\n\\usepackage{amsmath}\n\\usepackage{geometry}")
+
             # Clean filename and setup paths
             safe_filename = "".join([c for c in filename if c.isalnum() or c in (' ', '_')]).strip()
             if not safe_filename: safe_filename = "aquaa_report"

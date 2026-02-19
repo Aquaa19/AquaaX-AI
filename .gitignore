@@ -11,6 +11,7 @@ venv/
 models/weights/
 data/logs/
 data/outputs/
+logging/
 ui/data/outputs/
 memory/chroma_db/
 .env

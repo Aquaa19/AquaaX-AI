@@ -1,4 +1,5 @@
-# ui/app.py
+#ui/app.py
+
 import streamlit as st
 import os
 import sys
@@ -7,6 +8,8 @@ import json
 import psutil
 import GPUtil
 import traceback
+import base64
+import mimetypes
 from datetime import datetime
 
 # Setup project root imports
@@ -85,6 +88,53 @@ def get_hw_stats():
         stats["vram_used"], stats["gpu_load"] = 0, 0
     return stats
 
+def render_artifacts(text):
+    """Detects file paths in text and renders previews/downloads."""
+    # Regex to find paths like data/outputs/file.ext or similar
+    # Supports common extensions: pdf, txt, png, jpg, md, py, json
+    file_pattern = r'(?:[\w\\/:.-]+)\.(pdf|txt|png|jpg|jpeg|md|py|json)'
+    matches = re.findall(file_pattern, text, re.IGNORECASE)
+    
+    unique_files = set()
+    # Extract full paths matching the extension
+    for ext in matches:
+        # Find the full path associated with this extension
+        full_path_match = re.search(r'([\w\\/:.-]+\.' + ext + r')', text, re.IGNORECASE)
+        if full_path_match:
+            full_path = full_path_match.group(1).strip()
+            # Basic validation to ensure it looks like a path and exists
+            if (os.path.sep in full_path or '/' in full_path) and os.path.exists(full_path):
+                 unique_files.add(full_path)
+
+    if not unique_files:
+        return
+
+    st.markdown("---")
+    st.markdown("### 📂 Generated Artifacts")
+    
+    cols = st.columns(len(unique_files))
+    for idx, file_path in enumerate(unique_files):
+        filename = os.path.basename(file_path)
+        ext = filename.split('.')[-1].lower()
+        
+        with cols[idx]:
+            if ext == 'pdf':
+                with open(file_path, "rb") as f:
+                    base64_pdf = base64.b64encode(f.read()).decode('utf-8')
+                pdf_display = f'<iframe src="data:application/pdf;base64,{base64_pdf}" width="100%" height="400" type="application/pdf"></iframe>'
+                st.markdown(pdf_display, unsafe_allow_html=True)
+                st.download_button(f"⬇️ Download {filename}", data=open(file_path, "rb"), file_name=filename)
+                
+            elif ext in ['png', 'jpg', 'jpeg']:
+                st.image(file_path, caption=filename, use_container_width=True)
+                
+            elif ext in ['txt', 'md', 'py', 'json', 'log']:
+                with open(file_path, "r", encoding='utf-8', errors='ignore') as f:
+                    content = f.read()
+                st.download_button(f"⬇️ Download {filename}", data=content, file_name=filename)
+                with st.expander(f"📄 Preview {filename}"):
+                    st.code(content, language=ext if ext != 'txt' else 'text')
+
 def prepare_export(messages):
     """Format chat logs for export in 24h format."""
     export_data = "--- AQUAAX INTELLIGENCE LOG ---\n"
@@ -150,12 +200,16 @@ for message in st.session_state.messages:
         content = format_ai_message(message["content"]) if message["role"] == "assistant" else message["content"]
         st.markdown(content, unsafe_allow_html=True)
         
-        if message["role"] == "assistant" and "reasoning" in message and message["reasoning"]:
-            with st.expander("👁️ View Logic Chain", expanded=False):
-                for step in message["reasoning"]:
-                    st.markdown(f"**Step {step['num']}**")
-                    st.markdown(f"<div class='thought-container'>{step['thought']}</div>", unsafe_allow_html=True)
-                    st.caption(f"🔧 {step['system']}")
+        if message["role"] == "assistant":
+            # Render artifacts for past messages too
+            render_artifacts(message["content"])
+            
+            if "reasoning" in message and message["reasoning"]:
+                with st.expander("👁️ View Logic Chain", expanded=False):
+                    for step in message["reasoning"]:
+                        st.markdown(f"**Step {step['num']}**")
+                        st.markdown(f"<div class='thought-container'>{step['thought']}</div>", unsafe_allow_html=True)
+                        st.caption(f"🔧 {step['system']}")
 
 # Command Execution Loop
 if prompt := st.chat_input("Dispatch command..."):
@@ -197,6 +251,8 @@ if prompt := st.chat_input("Dispatch command..."):
 
             if final_answer:
                 st.markdown(format_ai_message(final_answer), unsafe_allow_html=True)
+                render_artifacts(final_answer) # Live render of artifacts
+                
                 st.session_state.messages.append({
                     "role": "assistant", 
                     "content": final_answer,

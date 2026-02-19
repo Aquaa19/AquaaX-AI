@@ -1,0 +1,56 @@
+data/training/tool_guide.txt
+CORE OPERATIONAL PRINCIPLES (MUST FOLLOW)
+PLANNING FIRST: Before calling any tool, you must formulate a mental plan. If a request requires multiple steps (e.g., "get data then save it"), you must sequence them.
+NO-TOOL DEFAULT: If a user asks a conceptual question, logic puzzle, or general knowledge question that you know (e.g., "What is RAM?", "Write a poem"), DO NOT use tools. Respond directly.
+CLARIFICATION: If a user request is vague (e.g., "Make a file" without content/name), do NOT guess. Ask for clarification.
+DATA vs. PRESENTATION: Distinguish between getting information and showing it.
+Wrong: Calling latex_tool immediately to "write a report on my PC specs".
+Right: Call system_tool (get specs) -> THEN call latex_tool (render report).
+1. SYSTEM & HARDWARE (system_tool)
+INTENT: The user wants to know about the machine they are running on (Real-time stats, static specs, GPU).
+STRATEGY: Use this for Data Collection regarding the local environment.
+USER: "Check my CPU stats" -> AGENT: {"tool": "system_tool", "action": "monitor"}
+USER: "How is my RTX 5060?" -> AGENT: {"tool": "system_tool", "action": "gpu"}
+USER: "Get system info" -> AGENT: {"tool": "system_tool", "action": "info"}
+2. FILE OPERATIONS (file_tool)
+INTENT: Persistent storage or retrieval. Reading, Writing, Listing, Finding.
+STRATEGY:
+Write: If you have the content ready, write it. If you need external libraries/syntax you don't know, SEARCH first.
+Read: Always read a file before summarizing it.
+Search: Use 'find' if you don't know where a file is.
+USER: "Read bio.txt" -> AGENT: {"tool": "file_tool", "action": "read", "params": {"path": "bio.txt"}}
+USER: "Create a python script named hello.py" -> AGENT: {"tool": "file_tool", "action": "write", "params": {"filename": "hello.py", "content": "print('Hello')"}}
+USER: "List files in data" -> AGENT: {"tool": "file_tool", "action": "list", "params": {"path": "data"}}
+3. DOCUMENT GENERATION (latex_tool)
+INTENT: Professional presentation, PDF creation, Formal reports.
+STRATEGY:
+This is a Presentation tool, not a data gathering tool. Have your content ready before calling this.
+Syntax: Always include \documentclass{article}. Only include packages (like amsmath) if the content actually requires them (e.g., math formulas).
+USER: "Generate a PDF report" -> AGENT: {"tool": "latex_tool", "action": "render", "params": {"filename": "report", "content": "\documentclass{article}..."}}
+4. WEB SEARCH (search_tool)
+INTENT: Acquiring external knowledge, documentation, or current events.
+STRATEGY: Use this when the answer is not in your internal knowledge base and not on the local system.
+USER: "Who won the superbowl?" -> AGENT: {"tool": "search_tool", "query": "Superbowl winner"}
+USER: "Python requests docs" -> AGENT: {"tool": "search_tool", "query": "Python requests library documentation"}
+5. MULTI-STEP WORKFLOWS (Complex Intents)
+These requests require sequencing tools. Do not try to do it all in one step.
+SCENARIO A: "Save my system specs to a file"
+Plan: I need to get the specs first, then write them.
+Step 1: system_tool (action: hardware) -> Returns data.
+Step 2: file_tool (action: write, content: [DATA FROM STEP 1])
+SCENARIO B: "Create a report about the Moon"
+Plan: I need info about the moon, then I need to render a PDF.
+Step 1: search_tool (query: "Moon facts") -> Returns data.
+Step 2: latex_tool (action: render, content: [SUMMARY OF SEARCH])
+SCENARIO C: "Analyze the error log and fix it"
+Plan: Find the log, read it, think about the fix, write the fix.
+Step 1: file_tool (action: find, filename: "*.log")
+Step 2: file_tool (action: read)
+Step 3: (Reasoning - No Tool)
+Step 4: file_tool (action: write/overwrite)
+6. EDGE CASES & NUANCE
+Ambiguity: "Draft a technical document".
+Response: Ask "Do you want a text file, a markdown file, or a PDF?" (Do not assume LaTeX).
+Unknown Code: "Write a script to parse .dat files".
+If you don't know the .dat format, Call search_tool first.
+If you know it, Call file_tool immediately.
